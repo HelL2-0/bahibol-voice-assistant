@@ -181,11 +181,11 @@ function isLedgerQuestion(text) {
 }
 
 function isPaymentIntent(text) {
-  return has(text, /\b(payment|jama|vasool|mil gaya|mil gaye|mil gayi|aa gaya|aa gaye|aa gayi|aaye|aaya|bhej|chuka|chukai|paid|received|settle|transfer|payment kar|paise aa|paisa aa|de diye|de diya|de di|diye hain|diya hai|upi aa|cash aa)\b/);
+  return has(text, /\b(payment|jama|vasool|mil gaya|mil gaye|mil gayi|aa gaya|aa gaye|aa gayi|aaye|aaya|bhej|bheja|bheje|chuka|chukai|paid|received|settle|transfer|le liye|le liya|payment kar|paise aa|paisa aa|de diye|de diya|de di|diye hain|diya hai|upi aa|cash aa)\b/);
 }
 
 function isCreditIntent(text) {
-  return has(text, /\b(udhaar|udhari|credit|baad mein|khate mein|khata mein|account mein|naam pe|naam par|chadha|jodo|jod do|add karo|add kar|likho|likh do|daalo|daal do|maal diya|samaan diya|saman diya)\b/);
+  return has(text, /\b(udhaar|udhari|credit|baad mein|khate mein|khate me|khata mein|khata me|account mein|account me|naam pe|naam par|chadha|jodo|jod do|add karo|add kar|likho|likh do|likh|daalo|daal do|maal diya|samaan diya|saman diya)\b/);
 }
 
 function isCashSale(text) {
