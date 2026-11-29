@@ -75,6 +75,20 @@ npm run preview
 
 The demo begins with seeded sample data. The reset button restores it so the recording can be repeated.
 
+
+## Open a browser preview without local setup
+
+The public repository can be opened as a runnable browser workspace on [StackBlitz](https://stackblitz.com/github/HelL2-0/bahibol-voice-assistant). StackBlitz imports public GitHub repositories and starts the `dev` script from `package.json` when supported. The app's microphone will still depend on browser permission and speech-recognition support.
+
+## Deploy a hosted preview with Vercel
+
+The repository includes `vercel.json` with the Vite build command, `dist` output directory and SPA fallback. To publish a stable public URL:
+
+1. Open [Vercel New Project](https://vercel.com/new).
+2. Import `HelL2-0/bahibol-voice-assistant` from GitHub.
+3. Use the `main` branch and keep the detected Vite settings (Build: `npm run build`, Output: `dist`).
+4. Select Deploy. Vercel will provide a shareable HTTPS URL and deploy subsequent commits automatically once Git integration is enabled.
+
 ## Tech stack
 
 - React 18 + Vite
