@@ -65,6 +65,8 @@ npm run preview
 
 ## Demo walkthrough (about 3 minutes)
 
+For the exact timed narration and Mac recording checklist, see [DEMO_SCRIPT.md](./DEMO_SCRIPT.md).
+
 1. Start on Overview. Point out total sales, outstanding udhaar and today's collections.
 2. Use the voice button or quick command: `Ramesh ko 250 rupaye udhaar likho`.
 3. Show the confirmation card. Confirm and show the success response.
