@@ -1,8 +1,27 @@
 import { formatINR, makeId } from "./ledger";
 
 const HINDI_DIGITS = { "०":"0", "१":"1", "२":"2", "३":"3", "४":"4", "५":"5", "६":"6", "७":"7", "८":"8", "९":"9" };
+const DEVANAGARI_WORDS = {
+  "रमेश":"ramesh", "शर्मा":"sharma", "सीता":"sita", "वर्मा":"verma", "मोहन":"mohan",
+  "यादव":"yadav", "प्रिया":"priya", "गुप्ता":"gupta", "अमित":"amit", "कुमार":"kumar",
+  "को":"ko", "के":"ke", "का":"ka", "की":"ki", "में":"mein", "पर":"par", "ने":"ne",
+  "कितना":"kitna", "कितने":"kitne", "बाकी":"baaki", "बचा":"bacha", "बताओ":"batao",
+  "बताइए":"bataiye", "दिखाओ":"dikhao", "दिखाइए":"dikhaie", "हिसाब":"hisaab", "खाता":"khata",
+  "आज":"aaj", "उधार":"udhaar", "लिखो":"likho", "लिख":"likh", "लिख दो":"likh do",
+  "दिया":"diya", "दिए":"diye", "दे":"de", "दे दो":"de do", "दे दिए":"de diye",
+  "जमा":"jama", "भुगतान":"payment", "पेमेंट":"payment", "नकद":"nakad", "बिक्री":"bikri",
+  "यूपीआई":"upi", "यूपीआई में":"upi mein", "कैश":"cash", "सेल":"sale",
+  "गलती":"galti", "हटा":"hata", "रद्द":"cancel", "वापस":"wapas", "करो":"karo",
+  "सौ":"sau", "हज़ार":"hazaar", "हजार":"hazaar", "रुपये":"rupaye", "रुपया":"rupya",
+  "एक":"ek", "दो":"do", "तीन":"teen", "चार":"char", "पांच":"paanch", "पाँच":"paanch",
+  "छह":"chhe", "छः":"chhe", "सात":"saat", "आठ":"aath", "नौ":"nau", "दस":"das",
+  "ग्यारह":"gyarah", "बारह":"barah", "पंद्रह":"pandrah", "बीस":"bees", "पच्चीस":"pachis",
+  "तीस":"tees", "चालीस":"chaalis", "पचास":"pachaas", "साठ":"saath", "सत्तर":"sattar",
+  "अस्सी":"assi", "नब्बे":"nabbe"
+};
 const NUMBER_WORDS = {
   zero:0, shunya:0, ek:1, aik:1, one:1, do:2, two:2, teen:3, tin:3, three:3, char:4, chaar:4, four:4,
+  paanch:5, chhe:6,
   paanch:5, panch:5, five:5, chhe:6, che:6, six:6, saat:7, sat:7, seven:7, aath:8, aat:8, eight:8,
   nau:9, nine:9, das:10, ten:10, gyarah:11, barah:12, bara:12, pandrah:15, bees:20, bis:20,
   pachis:25, pachees:25, tees:30, chaalis:40, chalis:40, pachaas:50, pachas:50,
@@ -54,7 +73,8 @@ export function parseCommand(rawText, customers, transactions) {
   if (!text) return { type: "unknown" };
 
   if (/(undo|cancel last|reverse last|galti|hata do|wapas lo|last entry)/.test(text)) {
-    const last = [...transactions].filter((tx) => ["credit", "payment"].includes(tx.type) && !tx.reversalOf).sort((a,b) => new Date(b.createdAt)-new Date(a.createdAt))[0];
+    const alreadyReversed = new Set(transactions.filter((tx) => tx.reversalOf).map((tx) => tx.reversalOf));
+    const last = [...transactions].filter((tx) => ["credit", "payment"].includes(tx.type) && !tx.reversalOf && !alreadyReversed.has(tx.id)).sort((a,b) => new Date(b.createdAt)-new Date(a.createdAt))[0];
     return last ? { type: "undo", transaction: last, customer: customers.find((c) => c.id === last.customerId) || null, rawText } : { type: "unknown", message: "Abhi reverse karne ke liye koi entry nahi hai." };
   }
 
