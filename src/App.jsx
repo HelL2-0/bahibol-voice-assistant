@@ -482,7 +482,7 @@ function App() {
                     <Avatar name={customer.name} />
                     <div className="reminder-customer"><strong>{customer.name}</strong><span>{customer.phone || "Phone number not added"}</span></div>
                     <div className="reminder-amount"><small>AMOUNT DUE</small><strong>{formatINR(amount)}</strong></div>
-                    <a className="button button-whatsapp" href={"https://wa.me/" + (customer.phone ? "91" + customer.phone.replace(/\D/g, "") : "") + "?text=" + encodeURIComponent(message)} target="_blank" rel="noreferrer" onClick={(event) => { if (!customer.phone) { event.preventDefault(); navigator.clipboard?.writeText(message); setToast("Reminder copied. Add a phone number to open WhatsApp chat."); } }}><Send size={15} /> Share reminder</a>
+                    <a className="button button-whatsapp" href={"https://wa.me/" + (customer.phone ? "91" + customer.phone.replace(/\D/g, "") : "") + "?text=" + encodeURIComponent(message)} target="_blank" rel="noreferrer" onClick={(event) => { if (!customer.phone) { event.preventDefault(); if (navigator.clipboard?.writeText) { navigator.clipboard.writeText(message).then(() => setToast("Reminder copied. Add a phone number to open WhatsApp chat.")).catch(() => setToast("Add a phone number to share this reminder.")); } else { setToast("Add a phone number to share this reminder."); } } }}><Send size={15} /> Share reminder</a>
                   </div>;
                 })}
                 {!customersWithDues.length ? <div className="surface-card"><EmptyState icon={Check} title="No pending payments" note="All customer balances are clear." /></div> : null}
