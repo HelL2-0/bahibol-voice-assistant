@@ -132,16 +132,16 @@ function App() {
     setCommandDraft("");
     const command = parseCommand(clean, store.customers, store.transactions);
 
+    if (command.type === "missing_customer") {
+      const message = "Kis customer ke account mein entry karni hai? Customer ka naam boliye.";
+      setAssistantReply(message); setVoiceStatus("Customer name needed"); speak(message); return;
+    }
+    if (command.type === "missing_amount") {
+      const message = "Amount samajh nahi aaya. Kripya rakam dobara boliye, jaise 250 rupaye.";
+      setAssistantReply(message); setVoiceStatus("Amount needed"); speak(message); return;
+    }
+
     if (["credit", "payment", "cash_sale", "upi_sale"].includes(command.type)) {
-      if (command.type === "missing_customer") {
-        const message = "Kis customer ke account mein entry karni hai? Customer ka naam boliye.";
-        setAssistantReply(message); setVoiceStatus("Customer name needed"); speak(message); return;
-      }
-      const kind = command.type === "missing_amount" ? "missing_amount" : command.type;
-      if (kind === "missing_amount") {
-        const message = "Amount samajh nahi aaya. Kripya rakam dobara boliye, jaise 250 rupaye.";
-        setAssistantReply(message); setVoiceStatus("Amount needed"); speak(message); return;
-      }
       const customerName = command.customer ? command.customer.name : "Daily sale";
       const label = command.type === "credit" ? "Udhaar entry" : command.type === "payment" ? "Payment received" : command.type === "cash_sale" ? "Cash sale" : "UPI sale";
       setPending({ ...command, label, customerName });
