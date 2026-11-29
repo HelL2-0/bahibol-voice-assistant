@@ -138,11 +138,11 @@ function App() {
     setCommandDraft("");
 
     if (pending) {
-      if (/^(haan|han|yes|yep|confirm|save|save karo|haan save karo|theek hai|ठीक है|हाँ|हां|कर दो|कर दीजिए)$/i.test(clean)) {
+      if (/^(haan|han|haan ji|han ji|hanji|yes|yep|okay|ok|bilkul|sahi hai|theek|thik hai|confirm|confirm kar do|save|save karo|save kar do|haan save karo|theek hai|ठीक है|ठीक|हाँ|हां|हाँ जी|हां जी|जी हाँ|जी हां|सही है|बिल्कुल|कर दो|कर दीजिए|लिख दो|हाँ कर दो|हां कर दो)$/i.test(clean)) {
         confirmPending();
         return;
       }
-      if (/^(nahi|nahin|no|nope|cancel|cancel karo|नहीं|ना|मत करो)$/i.test(clean)) {
+      if (/^(nahi|nahin|no|nope|cancel|cancel karo|not now|rehne do|abhi nahi|mat likho|नहीं|ना|मत करो|मत लिखो|रहने दो|अभी नहीं)$/i.test(clean)) {
         cancelPending();
         return;
       }
@@ -170,12 +170,18 @@ function App() {
     }
 
     if (command.type === "missing_customer") {
-      const message = "Kis customer ke account mein entry karni hai? Customer ka naam boliye.";
+      const message = command.intent === "balance" || command.intent === "customer_ledger"
+        ? "Kis customer ka balance ya khata dekhna hai? Unka naam boliye."
+        : "Kis customer ke account mein entry karni hai? Customer ka naam boliye.";
       setAssistantReply(message); setVoiceStatus("Customer name needed"); speak(message); return;
     }
     if (command.type === "missing_amount") {
       const message = "Amount samajh nahi aaya. Kripya rakam dobara boliye, jaise 250 rupaye.";
       setAssistantReply(message); setVoiceStatus("Amount needed"); speak(message); return;
+    }
+    if (command.type === "needs_intent") {
+      const message = command.customer.name + " aur " + formatINR(command.amount) + " samajh aaya. Batayein, ye udhaar hai ya payment mili hai?";
+      setAssistantReply(message); setVoiceStatus("Please clarify credit or payment"); speak(message); return;
     }
 
     if (["credit", "payment", "cash_sale", "upi_sale"].includes(command.type)) {
@@ -213,7 +219,7 @@ function App() {
       return;
     }
 
-    const reply = command.message || "Maaf kijiye, main samajh nahi paaya. Customer ka naam, amount aur udhaar ya payment bolkar dekhiye.";
+    const reply = command.message || "Maaf kijiye, main is command ko samajh nahi paaya. Aap bol sakte hain: Ramesh ko 250 udhaar likho, Sita se 500 payment mili, ya Ramesh ka baki batao.";
     setPending(null); setAssistantReply(reply); setVoiceStatus("Try another command"); speak(reply);
   }
 
@@ -229,16 +235,29 @@ function App() {
       recognition.lang = language;
       recognition.continuous = false;
       recognition.interimResults = true;
-      recognition.maxAlternatives = 1;
+      recognition.maxAlternatives = 3;
       recognitionRef.current = recognition;
       setListening(true); setVoiceStatus("Listening… speak now"); setTranscript("");
       recognition.onresult = (event) => {
         const result = event.results[event.results.length - 1];
-        const words = result[0].transcript;
+        const alternatives = Array.from({ length: result.length }, (_, index) => result[index]);
+        const words = alternatives[0]?.transcript || "";
         setTranscript(words);
         if (result.isFinal) {
           setListening(false);
-          processCommand(words);
+          // If the browser's first transcript is not understood, try its other
+          // speech hypotheses. Never override an understood or ambiguous first choice.
+          let selectedWords = words;
+          const firstCommand = parseCommand(words, store.customers, store.transactions);
+          if (["unknown", "needs_intent"].includes(firstCommand.type)) {
+            const fallback = alternatives.slice(1).find((alternative) => {
+              const candidate = parseCommand(alternative.transcript, store.customers, store.transactions);
+              return !["unknown", "needs_intent"].includes(candidate.type);
+            });
+            if (fallback) selectedWords = fallback.transcript;
+          }
+          setTranscript(selectedWords);
+          processCommand(selectedWords);
         }
       };
       recognition.onnomatch = () => {
