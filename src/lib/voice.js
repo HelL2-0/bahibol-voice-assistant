@@ -148,7 +148,6 @@ export function parseCommand(rawText, customers, transactions) {
     if (!amount) return { type: "missing_amount", customer, transactionType, rawText };
     return { type: transactionType, customer, amount, rawText };
   }
-  if (customerMatches.length > 1) return { type: "ambiguous_customer", intent: "unknown", candidates: customerMatches, rawText };
   if (customer && amount) return { type: "needs_intent", customer, amount, rawText };
   return { type: "unknown", rawText };
 }
