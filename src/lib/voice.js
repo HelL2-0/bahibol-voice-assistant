@@ -48,7 +48,7 @@ const NUMBER_WORDS = {
 function normalize(text) {
   return String(text || "").toLowerCase()
     .replace(/[०-९]/g, (digit) => HINDI_DIGITS[digit])
-    .replace(/[.,!?।]/g, " ")
+    .replace(/[.,!?।]/g, (char, index, source) => char === "," && /\d/.test(source[index - 1] || "") && /\d/.test(source[index + 1] || "") ? "," : " ")
     .split(/\s+/)
     .map((token) => DEVANAGARI_WORDS[token] || token)
     .join(" ")
