@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, ArrowDownLeft, ArrowRight, ArrowUpRight, BarChart3, BookOpen,
+  Activity, ArrowDownLeft, ArrowRight, ArrowUpRight, BarChart3, BookOpen, Languages,
   CalendarDays, Check, ChevronRight, Clock3, CreditCard, IndianRupee,
   LayoutDashboard, Menu, MessageCircle, Mic, MicOff, Plus, ReceiptText,
   Search, Send, ShieldCheck, Sparkles, TrendingUp, Users, Volume2,
@@ -223,6 +223,14 @@ function App() {
 
   function confirmPending() {
     if (!pending) return;
+    if (pending.type === "payment") {
+      const currentBalance = getCustomerBalance(pending.customer.id, store.transactions);
+      if (pending.amount > currentBalance) {
+        const reply = pending.customer.name + " ka baaki " + formatINR(currentBalance) + " hai. Payment amount is higher than the outstanding balance. Please correct the amount.";
+        setAssistantReply(reply); setVoiceStatus("Amount needs correction"); speak(reply); setPending(null);
+        return;
+      }
+    }
     if (pending.type === "undo") {
       const correction = reverseTransaction(pending.transaction, pending.customer);
       setStore((old) => ({ ...old, transactions: [correction, ...old.transactions] }));
@@ -275,6 +283,10 @@ function App() {
     event.preventDefault();
     const amount = Number(manualForm.amount);
     if (!amount || amount <= 0) { setToast("Please enter a valid amount"); return; }
+    if (manualForm.type === "payment") {
+      const currentBalance = getCustomerBalance(manualForm.customerId, store.transactions);
+      if (amount > currentBalance) { setToast("Payment cannot exceed the customer's outstanding balance"); return; }
+    }
     const tx = makeTransaction({ customerId: manualForm.customerId, type: manualForm.type, amount, note: "Manual entry", source: "manual" });
     setStore((old) => ({ ...old, transactions: [tx, ...old.transactions] }));
     setManualForm((old) => ({ ...old, amount: "" })); setShowManualEntry(false);
@@ -325,7 +337,7 @@ function App() {
           {page === "overview" && (
             <>
               <div className="page-heading">
-                <div><div className="eyebrow">MONDAY, YOUR BOOKS ARE LOOKING GOOD</div><h1>Namaste, {store.shop.name.split(" ")[0]} <span className="wave">✳</span></h1><p>Here’s what’s happening at your store today.</p></div>
+                <div><div className="eyebrow">YOUR STORE AT A GLANCE</div><h1>Namaste, {store.shop.name.split(" ")[0]} <span className="wave">✳</span></h1><p>Here’s what’s happening at your store today.</p></div>
                 <button className="button button-primary" onClick={() => setShowManualEntry(true)}><Plus size={17} /> Add entry</button>
               </div>
 
