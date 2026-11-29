@@ -76,9 +76,12 @@ function normalize(input) {
   let text = String(input || "").toLowerCase().normalize("NFKC")
     .replace(/[०-९]/g, (digit) => HINDI_DIGITS[digit]);
   // Preserve comma-separated currency numbers, but strip other punctuation.
-  text = text.replace(/([0-9]),(?=[0-9]{2,3}(?:\D|$))/g, "$1,")
-    .replace(/[₹]/g, " ")
-    .replace(/[.,!?।;:'"()[\]{}]/g, " ");
+  text = text.replace(/[₹]/g, " ")
+    .replace(/[.,!?।;:'"()[\]{}]/g, (char, index, source) => {
+      const digitBefore = /[0-9]/.test(source[index - 1] || "");
+      const digitAfter = /[0-9]/.test(source[index + 1] || "");
+      return (char === "," || char === ".") && digitBefore && digitAfter ? char : " ";
+    });
   return text.split(/\s+/).filter(Boolean)
     .map((token) => WORD_ALIASES[token] || token)
     .join(" ").replace(/\s+/g, " ").trim();
