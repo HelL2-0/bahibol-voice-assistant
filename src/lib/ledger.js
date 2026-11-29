@@ -30,7 +30,7 @@ function seedStore() {
   ];
   const transactions = [
     { id: "tx-1", customerId: "c-ramesh", type: "credit", amount: 500, createdAt: daysAgo(1), note: "Monthly grocery", source: "sample" },
-    { id: "tx-2", customerId: "c-sita", type: "credit", amount: 600, createdAt: daysAgo(2), note: "Household items", source: "sample" },
+    { id: "tx-2", customerId: "c-sita", type: "credit", amount: 800, createdAt: daysAgo(2), note: "Household items", source: "sample" },
     { id: "tx-3", customerId: "c-sita", type: "payment", amount: 300, createdAt: daysAgo(1), note: "Part payment", source: "sample" },
     { id: "tx-4", customerId: "c-priya", type: "credit", amount: 1000, createdAt: daysAgo(4), note: "Monthly grocery", source: "sample" },
     { id: "tx-5", customerId: "c-priya", type: "payment", amount: 250, createdAt: daysAgo(2), note: "UPI payment", source: "sample" },
