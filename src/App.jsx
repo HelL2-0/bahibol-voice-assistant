@@ -52,7 +52,10 @@ function MetricCard({ label, value, detail, icon: Icon, tone = "navy", trend }) 
 
 function TransactionRow({ tx, customers }) {
   const customer = customers.find((item) => item.id === tx.customerId);
-  const isPositive = tx.type === "credit" || tx.type === "cash_sale" || tx.type === "upi_sale";
+  const signedAmount = tx.type === "adjustment"
+    ? Number(tx.balanceDelta || 0)
+    : tx.type === "payment" ? -Number(tx.amount) : Number(tx.amount);
+  const isPositive = signedAmount >= 0;
   return (
     <div className="transaction-row">
       <div className={"tx-icon " + (tx.type === "payment" ? "tx-payment" : tx.type === "adjustment" ? "tx-adjustment" : "")}>
@@ -63,7 +66,7 @@ function TransactionRow({ tx, customers }) {
         <div className="tx-subtitle">{getTransactionLabel(tx.type)}{tx.note ? " · " + tx.note : ""}</div>
       </div>
       <div className="tx-meta">
-        <div className={"tx-amount " + (isPositive ? "amount-dark" : "amount-green")}>{isPositive ? "+" : "−"}{formatINR(tx.amount)}</div>
+        <div className={"tx-amount " + (isPositive ? "amount-dark" : "amount-green")}>{isPositive ? "+" : "−"}{formatINR(Math.abs(signedAmount))}</div>
         <div className="tx-time">{formatTime(tx.createdAt)}</div>
       </div>
     </div>
@@ -147,6 +150,22 @@ function App() {
 
     const command = parseCommand(clean, store.customers, store.transactions);
 
+    if (command.type === "ambiguous_customer") {
+      setPending({
+        type: "choose_customer",
+        intent: command.intent,
+        transactionType: command.transactionType,
+        candidates: command.candidates,
+        amount: command.amount,
+        rawText: command.rawText,
+        label: command.transactionType === "payment" ? "Payment received" : "Udhaar entry",
+        customerName: "Choose customer"
+      });
+      const reply = "Is naam ke ek se zyada customer hain. Sahi customer chuniyé; main kisi ka account khud se select nahi karunga.";
+      setAssistantReply(reply); setVoiceStatus("Customer confirmation required"); speak(reply);
+      return;
+    }
+
     if (command.type === "missing_customer") {
       const message = "Kis customer ke account mein entry karni hai? Customer ka naam boliye.";
       setAssistantReply(message); setVoiceStatus("Customer name needed"); speak(message); return;
@@ -219,12 +238,26 @@ function App() {
           processCommand(words);
         }
       };
-      recognition.onerror = (event) => {
+      recognition.onnomatch = () => {
         setListening(false);
-        const message = event.error === "not-allowed" ? "Microphone permission denied. Allow microphone access in browser settings." : "Voice input stopped. Please try again or type your command.";
+        const message = "I couldn't recognise that. Please try again or type your command.";
         setVoiceStatus(message); setToast(message);
       };
-      recognition.onend = () => setListening(false);
+      recognition.onerror = (event) => {
+        setListening(false);
+        const messages = {
+          "not-allowed": "Microphone permission denied. Allow microphone access in browser settings.",
+          "service-not-allowed": "Speech recognition service is unavailable. Use the text command box.",
+          "language-not-supported": "This browser does not support the selected speech language. Switch language or type your command.",
+          "no-speech": "No speech detected. Please try again."
+        };
+        const message = messages[event.error] || "Voice input stopped. Please try again or type your command.";
+        setVoiceStatus(message); setToast(message);
+      };
+      recognition.onend = () => {
+        setListening(false);
+        if (recognitionRef.current === recognition) recognitionRef.current = null;
+      };
       recognition.start();
     } catch {
       setListening(false); setVoiceStatus("Could not start the microphone. Please try again.");
@@ -232,12 +265,48 @@ function App() {
   }
 
   function stopListening() {
-    if (recognitionRef.current) recognitionRef.current.stop();
+    if (recognitionRef.current) {
+      try { recognitionRef.current.stop(); } catch { /* The browser may already have ended the session. */ }
+    }
     setListening(false); setVoiceStatus("Voice input stopped");
   }
 
+  function choosePendingCustomer(customer) {
+    if (!pending || pending.type !== "choose_customer") return;
+    const choice = pending;
+    if (choice.intent === "balance") {
+      const reply = answerCommand({ type: "balance", customer }, store);
+      setPending(null); setAssistantReply(reply); setVoiceStatus("Answer ready"); speak(reply);
+      return;
+    }
+    if (choice.intent === "customer_ledger") {
+      setSelectedCustomerId(customer.id); setPage("customers"); setPending(null);
+      const reply = customer.name + " ka ledger khol diya hai.";
+      setAssistantReply(reply); setVoiceStatus("Customer ledger opened"); speak(reply);
+      return;
+    }
+    if (choice.intent === "transaction") {
+      const transactionType = choice.transactionType;
+      setPending({
+        ...choice,
+        type: transactionType,
+        customer,
+        customerName: customer.name,
+        label: transactionType === "payment" ? "Payment received" : "Udhaar entry"
+      });
+      const reply = transactionType === "payment"
+        ? customer.name + " se " + formatINR(choice.amount) + " payment mili hai. Confirm karein?"
+        : customer.name + " ke account mein " + formatINR(choice.amount) + " udhaar add karna hai. Confirm karein?";
+      setAssistantReply(reply); setVoiceStatus("Confirmation required"); speak(reply);
+      return;
+    }
+    setPending(null);
+    setAssistantReply("Customer choose nahi hua. Kripya poora naam boliye.");
+    setVoiceStatus("Try another command");
+  }
+
   function confirmPending() {
-    if (!pending) return;
+    if (!pending || pending.type === "choose_customer") return;
     if (pending.type === "payment") {
       const currentBalance = getCustomerBalance(pending.customer.id, store.transactions);
       if (pending.amount > currentBalance) {
@@ -378,7 +447,7 @@ function App() {
               <section className="metrics-grid">
                 <MetricCard label="Today's sales" value={formatINR(daily.sales)} detail="Cash + UPI + udhaar" icon={TrendingUp} tone="navy" />
                 <MetricCard label="Outstanding udhaar" value={formatINR(outstanding)} detail={customersWithDues.length + " customers with pending balance"} icon={Wallet} tone="amber" />
-                <MetricCard label="Cash + UPI received" value={formatINR(daily.cash + daily.upi)} detail="Today's collections" icon={ArrowDownLeft} tone="green" />
+                <MetricCard label="Cash + UPI sales" value={formatINR(daily.cash + daily.upi)} detail="Today's recorded sales" icon={ArrowDownLeft} tone="green" />
                 <MetricCard label="Credit given today" value={formatINR(daily.credit)} detail={daily.transactionCount + " entries today"} icon={CreditCard} tone="violet" />
               </section>
 
@@ -405,7 +474,22 @@ function App() {
                   <div className="quick-chips">{QUICK_COMMANDS.map((sample) => <button key={sample} className="quick-chip" onClick={() => processCommand(sample)}><Volume2 size={14} />{sample}</button>)}</div>
                   <form className="text-command" onSubmit={handleTextSubmit}><input value={commandDraft} onChange={(e) => setCommandDraft(e.target.value)} placeholder="Or type a command in Hindi / English…" /><button type="submit" aria-label="Send command"><Send size={17} /></button></form>
                   <div className="assistant-reply"><div className="bot-badge"><Sparkles size={15} /></div><div><strong>BahiBol</strong><p>{assistantReply}</p></div><button className="speak-again" onClick={() => speak(assistantReply)} title="Hear response"><Volume2 size={15} /></button></div>
-                  {pending ? <div className="confirm-box"><div className="confirm-heading"><ShieldCheck size={17} /> Please confirm this entry</div><div className="confirm-details"><div><small>ENTRY</small><strong>{pending.label}</strong></div><div><small>CUSTOMER</small><strong>{pending.customerName}</strong></div><div><small>AMOUNT</small><strong>{formatINR(pending.amount || pending.transaction?.amount)}</strong></div></div><div className="confirm-actions"><button className="button button-primary" onClick={confirmPending}><Check size={16} /> Confirm & save</button><button className="button button-quiet" onClick={cancelPending}>Cancel</button></div></div> : null}
+                  {pending ? <div className="confirm-box">
+                    {pending.type === "choose_customer" ? <>
+                      <div className="confirm-heading"><ShieldCheck size={17} /> Which customer did you mean?</div>
+                      <p className="choice-help">BahiBol found multiple matches. Choose the correct account before continuing.</p>
+                      <div className="customer-choices">{pending.candidates.map((customer) => (
+                        <button key={customer.id} className="customer-choice" onClick={() => choosePendingCustomer(customer)}>
+                          <span>{customer.name}</span><ChevronRight size={15} />
+                        </button>
+                      ))}</div>
+                      <div className="confirm-actions"><button className="button button-quiet" onClick={cancelPending}>Cancel</button></div>
+                    </> : <>
+                      <div className="confirm-heading"><ShieldCheck size={17} /> Please confirm this entry</div>
+                      <div className="confirm-details"><div><small>ENTRY</small><strong>{pending.label}</strong></div><div><small>CUSTOMER</small><strong>{pending.customerName}</strong></div><div><small>AMOUNT</small><strong>{formatINR(pending.amount || pending.transaction?.amount)}</strong></div></div>
+                      <div className="confirm-actions"><button className="button button-primary" onClick={confirmPending}><Check size={16} /> Confirm & save</button><button className="button button-quiet" onClick={cancelPending}>Cancel</button></div>
+                    </>}
+                  </div> : null}
                 </div>
                 <div className="surface-card trust-summary">
                   <div className="trust-summary-icon"><ShieldCheck size={20} /></div><h3>Built for financial trust</h3><p>Your accounts should be accurate, clear and always under your control.</p>
