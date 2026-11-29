@@ -43,7 +43,7 @@ English:
 
 ## Run locally
 
-Requirements: Node.js 20 or newer and npm.
+Requirements: Node.js 22 or newer and npm.
 
 ```bash
 git clone https://github.com/HelL2-0/bahibol-voice-assistant.git
