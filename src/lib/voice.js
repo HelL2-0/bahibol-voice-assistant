@@ -37,7 +37,7 @@ const WORD_ALIASES = {
   "एक":"ek", "दो":"do", "तीन":"teen", "चार":"char", "पांच":"paanch",
   "पाँच":"paanch", "छह":"chhe", "छः":"chhe", "सात":"saat", "आठ":"aath",
   "नौ":"nau", "दस":"das", "ग्यारह":"gyarah", "बारह":"barah",
-  "पंद्रह":"pandrah", "पच्चीस":"pachis", "तीस":"tees", "चालीस":"chaalis",
+  "पंद्रह":"pandrah", "सोलह":"solah", "सत्रह":"satrah", "अठारह":"atharah", "उन्नीस":"unnis", "बीस":"bees", "पच्चीस":"pachis", "तीस":"tees", "चालीस":"chaalis",
   "पचास":"pachaas", "साठ":"saath", "सत्तर":"sattar", "अस्सी":"assi",
   "नब्बे":"nabbe", "सौ":"sau", "हज़ार":"hazaar", "हजार":"hazaar",
   "लाख":"lakh", "करोड़":"crore", "करोड":"crore"
