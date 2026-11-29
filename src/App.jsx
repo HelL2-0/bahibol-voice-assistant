@@ -99,6 +99,9 @@ function App() {
 
   useEffect(() => { saveStore(store); }, [store]);
   useEffect(() => {
+    document.documentElement.lang = language === "hi-IN" ? "hi" : "en";
+  }, [language]);
+  useEffect(() => {
     if (!toast) return undefined;
     const timer = window.setTimeout(() => setToast(""), 2800);
     return () => window.clearTimeout(timer);
