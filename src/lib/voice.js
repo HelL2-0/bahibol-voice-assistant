@@ -1,4 +1,4 @@
-import { formatINR, makeId } from "./ledger.js";
+import { formatINR, makeId, getDailyTotals } from "./ledger.js";
 
 const HINDI_DIGITS = { "०":"0", "१":"1", "२":"2", "३":"3", "४":"4", "५":"5", "६":"6", "७":"7", "८":"8", "९":"9" };
 const DEVANAGARI_WORDS = {
@@ -86,9 +86,21 @@ function parseSpokenNumber(text) {
   return found ? total + current : null;
 }
 
-function findCustomer(text, customers) {
-  const tokens = normalize(text).split(" ");
-  return customers.find((customer) => normalize(customer.name).split(" ").some((part) => part.length > 2 && tokens.includes(part))) || null;
+function findCustomerMatches(text, customers) {
+  const tokens = new Set(normalize(text).split(" "));
+  const possible = customers.filter((customer) =>
+    normalize(customer.name).split(" ").some((part) => part.length > 2 && tokens.has(part))
+  );
+  const fullNameMatches = possible.filter((customer) => {
+    const nameParts = normalize(customer.name).split(" ").filter(Boolean);
+    return nameParts.length > 1 && nameParts.every((part) => tokens.has(part));
+  });
+  if (fullNameMatches.length) return fullNameMatches;
+
+  const givenNameMatches = possible.filter((customer) =>
+    tokens.has(normalize(customer.name).split(" ")[0])
+  );
+  return givenNameMatches.length ? givenNameMatches : possible;
 }
 
 export function parseCommand(rawText, customers, transactions) {
@@ -105,12 +117,16 @@ export function parseCommand(rawText, customers, transactions) {
     return { type: "daily_summary", rawText };
   }
 
-  const customer = findCustomer(text, customers);
-  if (/(account|khata|ledger|history).*(dikha|dikhao|dikhaie|show|open|bata|khol)/.test(text) && customer) {
-    return { type: "customer_ledger", customer, rawText };
-  }
-  if (/(balance|kitna|kitne|baaki|bacha|udhaar.*bata|hisab.*dikha)/.test(text) && customer) {
-    return { type: "balance", customer, rawText };
+  const customerMatches = findCustomerMatches(text, customers);
+  const customer = customerMatches.length === 1 ? customerMatches[0] : null;
+  const wantsLedger = /(account|khata|ledger|history).*(dikha|dikhao|dikhaie|show|open|bata|khol)/.test(text);
+  const wantsBalance = /(balance|kitna|kitne|baaki|bacha|udhaar.*bata|hisab.*dikha)/.test(text);
+
+  if (wantsLedger || wantsBalance) {
+    if (customerMatches.length > 1) {
+      return { type: "ambiguous_customer", intent: wantsLedger ? "customer_ledger" : "balance", candidates: customerMatches, rawText };
+    }
+    if (customer) return { type: wantsLedger ? "customer_ledger" : "balance", customer, rawText };
   }
 
   const amount = parseSpokenNumber(text);
@@ -124,9 +140,13 @@ export function parseCommand(rawText, customers, transactions) {
     return { type: isUpi ? "upi_sale" : "cash_sale", amount, rawText };
   }
   if (isPayment || isCredit) {
-    if (!customer) return { type: "missing_customer", amount, transactionType: isPayment && !isCredit ? "payment" : "credit", rawText };
-    if (!amount) return { type: "missing_amount", customer, transactionType: isPayment && !isCredit ? "payment" : "credit", rawText };
-    return { type: isPayment && !isCredit ? "payment" : "credit", customer, amount, rawText };
+    const transactionType = isPayment && !isCredit ? "payment" : "credit";
+    if (customerMatches.length > 1) {
+      return { type: "ambiguous_customer", intent: "transaction", transactionType, candidates: customerMatches, amount, rawText };
+    }
+    if (!customer) return { type: "missing_customer", amount, transactionType, rawText };
+    if (!amount) return { type: "missing_amount", customer, transactionType, rawText };
+    return { type: transactionType, customer, amount, rawText };
   }
   if (customer && amount) return { type: "needs_intent", customer, amount, rawText };
   return { type: "unknown", rawText };
@@ -144,14 +164,7 @@ export function answerCommand(command, store) {
     return command.customer.name + " par " + formatINR(balance) + " baaki hai.";
   }
   if (command.type === "daily_summary") {
-    const today = new Date();
-    const key = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
-    const rows = store.transactions.filter((tx) => {
-      const d = new Date(tx.createdAt);
-      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") === key && !tx.reversalOf;
-    });
-    const sum = (type) => rows.filter((tx) => tx.type === type).reduce((n, tx) => n + Number(tx.amount), 0);
-    const cash = sum("cash_sale"), upi = sum("upi_sale"), credit = sum("credit"), payments = sum("payment");
+    const { cash, upi, credit, payments } = getDailyTotals(store.transactions);
     return "Aaj ki bikri " + formatINR(cash + upi + credit) + " hai. Cash " + formatINR(cash) +
       ", UPI " + formatINR(upi) + ", udhaar " + formatINR(credit) + " aur payment collection " + formatINR(payments) + " hai.";
   }

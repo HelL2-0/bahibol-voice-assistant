@@ -97,7 +97,10 @@ export function getTransactionLabel(type) {
 }
 
 export function getDailyTotals(transactions, day = localDayKey()) {
-  const today = transactions.filter((tx) => localDayKey(tx.createdAt) === day && !tx.reversalOf);
+  const reversedIds = new Set(transactions.filter((tx) => tx.reversalOf).map((tx) => tx.reversalOf));
+  const today = transactions.filter((tx) =>
+    localDayKey(tx.createdAt) === day && !tx.reversalOf && !reversedIds.has(tx.id)
+  );
   const sum = (type) => today.filter((tx) => tx.type === type).reduce((total, tx) => total + Number(tx.amount), 0);
   const cash = sum("cash_sale");
   const upi = sum("upi_sale");

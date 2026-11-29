@@ -127,3 +127,49 @@ test("parses Indian comma-grouped currency amounts without truncation", () => {
   assert.equal(result.type, "credit");
   assert.equal(result.amount, 125000);
 });
+
+
+test("asks the shopkeeper to disambiguate duplicate customer names", () => {
+  const duplicates = [
+    { id: "r1", name: "Ramesh Sharma" },
+    { id: "r2", name: "Ramesh Yadav" }
+  ];
+  const result = parseCommand("Ramesh ko 250 rupaye udhaar likho", duplicates, []);
+  assert.equal(result.type, "ambiguous_customer");
+  assert.deepEqual(result.candidates.map((c) => c.id), ["r1", "r2"]);
+});
+
+test("a spoken full name resolves the correct customer among duplicates", () => {
+  const duplicates = [
+    { id: "r1", name: "Ramesh Sharma" },
+    { id: "r2", name: "Ramesh Yadav" }
+  ];
+  const result = parseCommand("Ramesh Yadav ko 250 rupaye udhaar likho", duplicates, []);
+  assert.equal(result.type, "credit");
+  assert.equal(result.customer.id, "r2");
+});
+
+test("daily totals exclude both a reversal adjustment and the reversed original", () => {
+  const today = new Date().toISOString();
+  const rows = [
+    { id: "sale-1", type: "cash_sale", amount: 100, createdAt: today },
+    { id: "credit-1", customerId: "r", type: "credit", amount: 250, createdAt: today },
+    { id: "reversal-1", customerId: "r", type: "adjustment", amount: 250, balanceDelta: -250, reversalOf: "credit-1", createdAt: today }
+  ];
+  const totals = getDailyTotals(rows);
+  assert.equal(totals.cash, 100);
+  assert.equal(totals.credit, 0);
+  assert.equal(totals.sales, 100);
+});
+
+test("spoken daily summary excludes reversed credits", () => {
+  const today = new Date().toISOString();
+  const rows = [
+    { id: "sale-1", type: "cash_sale", amount: 100, createdAt: today },
+    { id: "credit-1", customerId: "r", type: "credit", amount: 250, createdAt: today },
+    { id: "reversal-1", customerId: "r", type: "adjustment", amount: 250, balanceDelta: -250, reversalOf: "credit-1", createdAt: today }
+  ];
+  const answer = answerCommand({ type: "daily_summary" }, { customers, transactions: rows });
+  assert.match(answer, /Aaj ki bikri ₹100/);
+  assert.match(answer, /udhaar ₹0/);
+});

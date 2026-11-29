@@ -16,7 +16,7 @@ Small retailers often record customer credit in handwritten notebooks or from me
 - **Customer ledger:** Customer balances are derived from transaction history, not manually maintained totals.
 - **Payments and credit:** Credit increases the outstanding balance; payments reduce it. Over-collection is blocked.
 - **Voice questions:** Ask for a customer's balance or today's summary.
-- **Corrections:** The last eligible credit/payment can be reversed with an audit-trail adjustment; an entry cannot be reversed twice.
+- **Corrections:** The last eligible credit/payment can be reversed with an audit-trail adjustment; an entry cannot be reversed twice. Reversed entries are excluded from daily sales totals.
 - **Dashboard and reports:** Sales, collections, outstanding credit, customer list and transaction history.
 - **Payment reminders:** Generates Hindi WhatsApp text. It opens WhatsApp only when a customer phone number exists; otherwise it offers a copy fallback.
 - **Local persistence:** Demo data and transactions remain in the same browser after refresh.
@@ -39,16 +39,16 @@ Devanagari:
 
 English:
 - `Ramesh credit 250` is intentionally not auto-saved; use a clear phrase such as `Ramesh 250 rupees udhaar` or the typed transaction form.
-- The intent parser supports a focused set of phrases; it is not a general-purpose language model.
+- The intent parser supports a focused set of phrases; it is not a general-purpose language model. If a spoken name matches more than one customer, BahiBol asks you to choose rather than guessing.
 
 ## Run locally
 
-Requirements: Node.js 20 or newer and npm.
+Requirements: Node.js 22 or newer and npm.
 
 ```bash
 git clone https://github.com/HelL2-0/bahibol-voice-assistant.git
 cd bahibol-voice-assistant
-git checkout prototype
+git checkout main
 npm install
 npm test
 npm run dev

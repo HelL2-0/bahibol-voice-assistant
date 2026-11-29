@@ -2,7 +2,7 @@
 
 ## Before recording
 
-1. Open the live StackBlitz project preview or a Vercel deployment.
+1. Open the live Vercel deployment at https://bahibol-voice-assistant.vercel.app.
 2. Use Chrome or Edge and grant microphone permission.
 3. Set the assistant language to Hindi.
 4. Confirm the Overview dashboard is visible.
@@ -30,7 +30,7 @@
 **Show:** The interpreted transaction and confirmation card.
 
 **Say:**  
-"BahiBol identifies the customer, amount and transaction type. It asks for confirmation before changing the books."
+"BahiBol identifies the customer, amount and transaction type. It asks for confirmation before changing the books. If a name could match more than one customer, it asks the shopkeeper to choose."
 
 **Action:** Click **Confirm & save** or say "haan".
 
