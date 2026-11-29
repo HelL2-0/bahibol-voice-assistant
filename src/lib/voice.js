@@ -20,11 +20,29 @@ const DEVANAGARI_WORDS = {
   "अस्सी":"assi", "नब्बे":"nabbe"
 };
 const NUMBER_WORDS = {
-  zero:0, shunya:0, ek:1, aik:1, one:1, do:2, two:2, teen:3, tin:3, three:3, char:4, chaar:4, four:4,
-  paanch:5, panch:5, five:5, chhe:6, che:6, six:6, saat:7, sat:7, seven:7, aath:8, aat:8, eight:8,
-  nau:9, nine:9, das:10, ten:10, gyarah:11, barah:12, bara:12, pandrah:15, bees:20, bis:20,
-  pachis:25, pachees:25, tees:30, chaalis:40, chalis:40, pachaas:50, pachas:50,
-  saath:60, sattar:70, assi:80, nabbe:90, sau:100, hundred:100, hazaar:1000, hajar:1000, thousand:1000
+  zero:0, shunya:0,
+  ek:1, aik:1, one:1,
+  do:2, two:2,
+  teen:3, tin:3, three:3,
+  char:4, chaar:4, four:4,
+  paanch:5, panch:5, five:5,
+  chhe:6, che:6, six:6,
+  saat:7, sat:7, seven:7,
+  aath:8, aat:8, eight:8,
+  nau:9, nine:9,
+  das:10, ten:10,
+  gyarah:11, eleven:11,
+  barah:12, bara:12, twelve:12,
+  thirteen:13, fourteen:14, pandrah:15, fifteen:15,
+  sixteen:16, seventeen:17, eighteen:18, nineteen:19,
+  bees:20, bis:20, twenty:20,
+  pachis:25, pachees:25, tees:30, thirty:30,
+  chaalis:40, chalis:40, forty:40,
+  pachaas:50, pachas:50, fifty:50,
+  saath:60, sixty:60, sattar:70, seventy:70,
+  assi:80, eighty:80, nabbe:90, ninety:90,
+  sau:100, hundred:100,
+  hazaar:1000, hajar:1000, thousand:1000
 };
 
 function normalize(text) {
