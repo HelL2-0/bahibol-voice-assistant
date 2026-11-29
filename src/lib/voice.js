@@ -58,8 +58,11 @@ function normalize(text) {
 
 function parseSpokenNumber(text) {
   const cleaned = normalize(text);
-  const numeric = cleaned.match(/(?:₹|rs\.?\s*)?([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)/i);
-  if (numeric) return Number(numeric[1].replace(/,/g, ""));
+  const numeric = cleaned.match(/(?:₹|rs\\.?\\s*)?([0-9][0-9,]*(?:\\.[0-9]+)?)/i);
+  if (numeric) {
+    const value = Number(numeric[1].replace(/,/g, ""));
+    return Number.isFinite(value) && value > 0 ? value : null;
+  }
   const tokens = cleaned.split(" ");
   let total = 0;
   let current = 0;
