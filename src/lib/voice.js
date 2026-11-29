@@ -1,11 +1,11 @@
-import { formatINR, makeId } from "./ledger";
+import { formatINR, makeId } from "./ledger.js";
 
 const HINDI_DIGITS = { "०":"0", "१":"1", "२":"2", "३":"3", "४":"4", "५":"5", "६":"6", "७":"7", "८":"8", "९":"9" };
 const DEVANAGARI_WORDS = {
   "रमेश":"ramesh", "शर्मा":"sharma", "सीता":"sita", "वर्मा":"verma", "मोहन":"mohan",
   "यादव":"yadav", "प्रिया":"priya", "गुप्ता":"gupta", "अमित":"amit", "कुमार":"kumar",
   "को":"ko", "के":"ke", "का":"ka", "की":"ki", "में":"mein", "पर":"par", "ने":"ne",
-  "कितना":"kitna", "कितने":"kitne", "बाकी":"baaki", "बचा":"bacha", "बताओ":"batao",
+  "कितना":"kitna", "कितने":"kitne", "बाकी":"baaki", "बकाया":"baaki", "बचा":"bacha", "बताओ":"batao",
   "बताइए":"bataiye", "दिखाओ":"dikhao", "दिखाइए":"dikhaie", "हिसाब":"hisaab", "खाता":"khata",
   "आज":"aaj", "उधार":"udhaar", "लिखो":"likho", "लिख":"likh", "लिख दो":"likh do",
   "दिया":"diya", "दिए":"diye", "दे":"de", "दे दो":"de do", "दे दिए":"de diye",
