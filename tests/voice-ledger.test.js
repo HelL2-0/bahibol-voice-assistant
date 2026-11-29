@@ -1,0 +1,98 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseCommand, answerCommand, makeTransaction, reverseTransaction } from "../src/lib/voice.js";
+import { getCustomerBalance, getDailyTotals, getOverallOutstanding } from "../src/lib/ledger.js";
+
+const customers = [
+  { id: "r", name: "Ramesh Sharma" },
+  { id: "s", name: "Sita Verma" }
+];
+const transactions = [
+  { id: "old-r", customerId: "r", type: "credit", amount: 500, createdAt: new Date().toISOString() },
+  { id: "old-s", customerId: "s", type: "credit", amount: 600, createdAt: new Date().toISOString() },
+  { id: "pay-s", customerId: "s", type: "payment", amount: 300, createdAt: new Date().toISOString() }
+];
+
+test("recognises Hinglish credit command", () => {
+  const result = parseCommand("Ramesh ko 250 rupaye udhaar likho", customers, transactions);
+  assert.equal(result.type, "credit");
+  assert.equal(result.customer.id, "r");
+  assert.equal(result.amount, 250);
+});
+
+test("recognises Devanagari Hindi credit command and digits", () => {
+  const result = parseCommand("रमेश को २५० रुपये उधार लिख दो", customers, transactions);
+  assert.equal(result.type, "credit");
+  assert.equal(result.customer.id, "r");
+  assert.equal(result.amount, 250);
+});
+
+test("recognises Hindi payment command", () => {
+  const result = parseCommand("सीता ने ५०० रुपये दे दिए", customers, transactions);
+  assert.equal(result.type, "payment");
+  assert.equal(result.customer.id, "s");
+  assert.equal(result.amount, 500);
+});
+
+test("answers outstanding balance from ledger records", () => {
+  const result = parseCommand("रमेश पर कितना उधार बाकी है", customers, transactions);
+  assert.equal(result.type, "balance");
+  assert.match(answerCommand(result, { customers, transactions }), /₹500/);
+});
+
+test("answers query for daily summary", () => {
+  const result = parseCommand("आज का हिसाब बताओ", customers, transactions);
+  assert.equal(result.type, "daily_summary");
+  assert.match(answerCommand(result, { customers, transactions }), /Aaj ki bikri/);
+});
+
+test("asks for customer when payment command lacks a customer", () => {
+  const result = parseCommand("500 rupaye payment mil gaye", customers, transactions);
+  assert.equal(result.type, "missing_customer");
+  assert.equal(result.amount, 500);
+});
+
+test("does not invent a transaction for an unclear sentence", () => {
+  const result = parseCommand("kal mausam achha tha", customers, transactions);
+  assert.equal(result.type, "unknown");
+});
+
+test("ledger applies credits, payments and correction audit entries", () => {
+  const original = transactions[0];
+  const reversal = reverseTransaction(original, customers[0]);
+  assert.equal(reversal.type, "adjustment");
+  assert.equal(reversal.reversalOf, original.id);
+  assert.equal(reversal.balanceDelta, -500);
+  assert.equal(getCustomerBalance("r", [...transactions, reversal]), 0);
+});
+
+test("rejecting a command does not create transactions", () => {
+  const before = transactions.length;
+  const pending = parseCommand("Ramesh ko 250 rupaye udhaar likho", customers, transactions);
+  assert.equal(pending.type, "credit");
+  assert.equal(transactions.length, before);
+});
+
+test("daily totals include only today's activity", () => {
+  const today = new Date().toISOString();
+  const yesterday = new Date(Date.now() - 86400000).toISOString();
+  const rows = [
+    { type: "cash_sale", amount: 100, createdAt: today },
+    { type: "upi_sale", amount: 200, createdAt: today },
+    { type: "credit", amount: 50, createdAt: today },
+    { type: "credit", amount: 999, createdAt: yesterday }
+  ];
+  const totals = getDailyTotals(rows);
+  assert.equal(totals.cash, 100);
+  assert.equal(totals.upi, 200);
+  assert.equal(totals.credit, 50);
+  assert.equal(totals.sales, 350);
+});
+
+test("overall outstanding excludes settled and negative balances", () => {
+  const rows = [
+    { customerId: "r", type: "credit", amount: 100 },
+    { customerId: "s", type: "payment", amount: 20 }
+  ];
+  assert.equal(getOverallOutstanding(customers, rows), 100);
+});
