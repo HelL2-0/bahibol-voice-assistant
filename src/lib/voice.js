@@ -1,146 +1,242 @@
 import { formatINR, makeId, getDailyTotals } from "./ledger.js";
 
+// BahiBol intentionally uses a deterministic parser: uncertain commands must never
+// create a ledger entry. These aliases cover common Hindi, Hinglish and ASR variants.
 const HINDI_DIGITS = { "०":"0", "१":"1", "२":"2", "३":"3", "४":"4", "५":"5", "६":"6", "७":"7", "८":"8", "९":"9" };
-const DEVANAGARI_WORDS = {
-  "रमेश":"ramesh", "शर्मा":"sharma", "सीता":"sita", "वर्मा":"verma", "मोहन":"mohan",
-  "यादव":"yadav", "प्रिया":"priya", "गुप्ता":"gupta", "अमित":"amit", "कुमार":"kumar",
-  "को":"ko", "के":"ke", "का":"ka", "की":"ki", "में":"mein", "पर":"par", "ने":"ne",
-  "कितना":"kitna", "कितने":"kitne", "बाकी":"baaki", "बकाया":"baaki", "बचा":"bacha", "बताओ":"batao",
-  "बताइए":"bataiye", "दिखाओ":"dikhao", "दिखाइए":"dikhaie", "खोलो":"kholo", "अकाउंट":"account", "हिसाब":"hisaab", "खाता":"khata",
-  "आज":"aaj", "उधार":"udhaar", "लिखो":"likho", "लिख":"likh", "लिख दो":"likh do",
-  "दिया":"diya", "दिए":"diye", "दे":"de", "दे दो":"de do", "दे दिए":"de diye",
-  "जमा":"jama", "भुगतान":"payment", "पेमेंट":"payment", "नकद":"nakad", "बिक्री":"bikri",
-  "यूपीआई":"upi", "यूपीआई में":"upi mein", "कैश":"cash", "सेल":"sale",
-  "गलती":"galti", "हटा":"hata", "रद्द":"cancel", "वापस":"wapas", "करो":"karo",
-  "सौ":"sau", "हज़ार":"hazaar", "हजार":"hazaar", "रुपये":"rupaye", "रुपया":"rupya",
-  "एक":"ek", "दो":"do", "तीन":"teen", "चार":"char", "पांच":"paanch", "पाँच":"paanch",
-  "छह":"chhe", "छः":"chhe", "सात":"saat", "आठ":"aath", "नौ":"nau", "दस":"das",
-  "ग्यारह":"gyarah", "बारह":"barah", "पंद्रह":"pandrah", "बीस":"bees", "पच्चीस":"pachis",
-  "तीस":"tees", "चालीस":"chaalis", "पचास":"pachaas", "साठ":"saath", "सत्तर":"sattar",
-  "अस्सी":"assi", "नब्बे":"nabbe"
-};
-const NUMBER_WORDS = {
-  zero:0, shunya:0,
-  ek:1, aik:1, one:1,
-  do:2, two:2,
-  teen:3, tin:3, three:3,
-  char:4, chaar:4, four:4,
-  paanch:5, panch:5, five:5,
-  chhe:6, che:6, six:6,
-  saat:7, sat:7, seven:7,
-  aath:8, aat:8, eight:8,
-  nau:9, nine:9,
-  das:10, ten:10,
-  gyarah:11, eleven:11,
-  barah:12, bara:12, twelve:12,
-  thirteen:13, fourteen:14, pandrah:15, fifteen:15,
-  sixteen:16, seventeen:17, eighteen:18, nineteen:19,
-  bees:20, bis:20, twenty:20,
-  pachis:25, pachees:25, tees:30, thirty:30,
-  chaalis:40, chalis:40, forty:40,
-  pachaas:50, pachas:50, fifty:50,
-  saath:60, sixty:60, sattar:70, seventy:70,
-  assi:80, eighty:80, nabbe:90, ninety:90,
-  sau:100, hundred:100,
-  hazaar:1000, hajar:1000, thousand:1000
+
+const WORD_ALIASES = {
+  "रमेश":"ramesh", "रमेशजी":"ramesh", "रमेश जी":"ramesh",
+  "शर्मा":"sharma", "सीता":"sita", "सीताजी":"sita", "वर्मा":"verma",
+  "मोहन":"mohan", "यादव":"yadav", "प्रिया":"priya", "गुप्ता":"gupta",
+  "अमित":"amit", "कुमार":"kumar",
+  "को":"ko", "के":"ke", "का":"ka", "की":"ki", "की":"ki", "पर":"par",
+  "पे":"pe", "पै":"pe", "ने":"ne", "से":"se", "में":"mein", "मे":"mein",
+  "नाम":"naam", "खाते":"khate", "खाता":"khata", "अकाउंट":"account",
+  "हिसाब":"hisaab", "लेजर":"ledger", "बही":"bahi",
+  "कितना":"kitna", "कितने":"kitne", "कितनी":"kitni", "बाकी":"baaki",
+  "बकाया":"baaki", "बचा":"bacha", "बचे":"bache", "बची":"bachi",
+  "बताओ":"batao", "बताइए":"bataiye", "दिखाओ":"dikhao",
+  "दिखाइए":"dikhao", "खोलो":"kholo", "खोलिए":"kholo",
+  "आज":"aaj", "कल":"kal", "उधार":"udhaar", "उधारी":"udhaar",
+  "लिखो":"likho", "लिख":"likho", "लिखना":"likhna", "लिखदो":"likho",
+  "जोड़ो":"jodo", "जोड़":"jodo", "जमा":"jama", "डालो":"daalo",
+  "डाल":"daalo", "चढ़ा":"chadha", "चढ़ाओ":"chadha", "चढ़ा दो":"chadha do",
+  "दिया":"diya", "दिए":"diye", "दी":"di", "दे":"de", "दो":"do",
+  "देना":"dena", "देंगे":"denge", "दे दिए":"de diye", "दे दिया":"de diya",
+  "भेज":"bhej", "भेजा":"bheja", "भेजे":"bheje", "भेज दिए":"bhej diye",
+  "आया":"aaya", "आए":"aaye", "आ गए":"aa gaye", "मिले":"mile",
+  "मिल":"mil", "मिल गए":"mil gaye", "मिल गये":"mil gaye",
+  "कर":"kar", "करो":"karo", "करिए":"kariye", "कर दो":"kar do",
+  "कर दिया":"kar diya", "कर दी":"kar di", "कर दिए":"kar diye",
+  "है":"hai", "हैं":"hain", "था":"tha", "हुआ":"hua", "हुई":"hui",
+  "रुपये":"rupaye", "रुपया":"rupaya", "रुपए":"rupaye", "रुपी":"rupee",
+  "पैसे":"paise", "पैसा":"paisa", "नकद":"nakad", "कैश":"cash",
+  "यूपीआई":"upi", "ऑनलाइन":"online", "पेमेंट":"payment",
+  "भुगतान":"payment", "बिक्री":"bikri", "सेल":"sale",
+  "गलती":"galti", "हटा":"hata", "रद्द":"cancel", "वापस":"wapas",
+  "एक":"ek", "दो":"do", "तीन":"teen", "चार":"char", "पांच":"paanch",
+  "पाँच":"paanch", "छह":"chhe", "छः":"chhe", "सात":"saat", "आठ":"aath",
+  "नौ":"nau", "दस":"das", "ग्यारह":"gyarah", "बारह":"barah",
+  "पंद्रह":"pandrah", "पच्चीस":"pachis", "तीस":"tees", "चालीस":"chaalis",
+  "पचास":"pachaas", "साठ":"saath", "सत्तर":"sattar", "अस्सी":"assi",
+  "नब्बे":"nabbe", "सौ":"sau", "हज़ार":"hazaar", "हजार":"hazaar",
+  "लाख":"lakh", "करोड़":"crore", "करोड":"crore"
 };
 
-function normalize(text) {
-  return String(text || "").toLowerCase()
-    .replace(/[०-९]/g, (digit) => HINDI_DIGITS[digit])
-    .replace(/[.,!?।]/g, (char, index, source) => char === "," && /\d/.test(source[index - 1] || "") && /\d/.test(source[index + 1] || "") ? "," : " ")
-    .split(/\s+/)
-    .map((token) => DEVANAGARI_WORDS[token] || token)
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim();
+const NUMBER_WORDS = {
+  zero:0, shunya:0, ek:1, aik:1, one:1,
+  do:2, two:2, teen:3, tin:3, three:3,
+  char:4, chaar:4, four:4, paanch:5, panch:5, five:5,
+  chhe:6, che:6, six:6, saat:7, sat:7, seven:7,
+  aath:8, aat:8, eight:8, nau:9, nine:9,
+  das:10, ten:10, gyarah:11, eleven:11, barah:12, bara:12, twelve:12,
+  terah:13, thirteen:13, chaudah:14, fourteen:14, pandrah:15, fifteen:15,
+  solah:16, sixteen:16, satrah:17, seventeen:17, atharah:18, eighteen:18,
+  unnis:19, nineteen:19, bees:20, bis:20, twenty:20,
+  pachis:25, pachees:25, tees:30, thirty:30,
+  chaalis:40, chalis:40, forty:40, pachaas:50, pachas:50, fifty:50,
+  saath:60, sixty:60, sattar:70, seventy:70, assi:80, eighty:80,
+  nabbe:90, ninety:90, sau:100, hundred:100,
+  hazaar:1000, hajar:1000, thousand:1000,
+  lakh:100000, lac:100000, laccha:100000, crore:10000000,
+  dedh:1.5, dhai:2.5, adhai:2.5, sawa:1.25
+};
+
+const NUMBER_FILLERS = new Set(["and", "aur", "rupaye", "rupaya", "rupees", "rupee", "rs", "ka", "ke", "ki"]);
+const CUSTOMER_STOPWORDS = new Set([
+  "ko","ke","ka","ki","par","pe","ne","se","mein","naam","account","khata",
+  "khate","hisaab","ledger","kitna","kitne","kitni","baaki","baki","bacha",
+  "bache","batao","dikhao","kholo","udhaar","udhari","credit","likho","likhna",
+  "jodo","daalo","chadha","payment","jama","mil","gaye","diye","diya","de",
+  "paisa","paise","rupaye","rupaya","rupees","rupee","cash","upi","sale","bikri",
+  "aaj","today","daily","hisab","report","summary","kar","do","ji"
+]);
+
+function normalize(input) {
+  let text = String(input || "").toLowerCase().normalize("NFKC")
+    .replace(/[०-९]/g, (digit) => HINDI_DIGITS[digit]);
+  // Preserve comma-separated currency numbers, but strip other punctuation.
+  text = text.replace(/([0-9]),(?=[0-9]{2,3}(?:\D|$))/g, "$1,")
+    .replace(/[₹]/g, " ")
+    .replace(/[.,!?।;:'"()[\]{}]/g, " ");
+  return text.split(/\s+/).filter(Boolean)
+    .map((token) => WORD_ALIASES[token] || token)
+    .join(" ").replace(/\s+/g, " ").trim();
 }
 
-function parseSpokenNumber(text) {
-  const cleaned = normalize(text);
-  const numeric = cleaned.match(/(?:₹|rs\.?\s*)?([0-9][0-9,]*(?:\.[0-9]+)?)/i);
+function parseSpokenNumber(input) {
+  const text = normalize(input);
+  const numeric = text.match(/(?:rs\s*)?([0-9][0-9,]*(?:\.[0-9]+)?)/i);
   if (numeric) {
     const value = Number(numeric[1].replace(/,/g, ""));
     return Number.isFinite(value) && value > 0 ? value : null;
   }
-  const tokens = cleaned.split(" ");
+
+  const tokens = text.split(" ");
   let total = 0;
   let current = 0;
   let found = false;
+
   for (const token of tokens) {
     if (Object.prototype.hasOwnProperty.call(NUMBER_WORDS, token)) {
-      const value = NUMBER_WORDS[token];
       found = true;
-      if (value >= 100) {
+      const value = NUMBER_WORDS[token];
+      if (value === 100) {
+        total += (current || 1) * 100;
+        current = 0;
+      } else if (value >= 1000) {
         total += (current || 1) * value;
         current = 0;
       } else {
         current += value;
       }
-    } else if (found && ["rupaye", "rupya", "rupees", "rupee", "rs", "ka", "ke", "ki"].includes(token)) {
-      if (["rupaye", "rupya", "rupees", "rupee", "rs"].includes(token)) break;
+    } else if (found && NUMBER_FILLERS.has(token)) {
+      if (["rupaye", "rupaya", "rupees", "rupee", "rs"].includes(token)) break;
     } else if (found) {
       break;
     }
   }
-  return found ? total + current : null;
+
+  const amount = total + current;
+  return found && Number.isFinite(amount) && amount > 0 ? amount : null;
+}
+
+function editDistance(a, b) {
+  const previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i += 1) {
+    let diagonal = previous[0];
+    previous[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const above = previous[j];
+      previous[j] = Math.min(previous[j] + 1, previous[j - 1] + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diagonal = above;
+    }
+  }
+  return previous[b.length];
 }
 
 function findCustomerMatches(text, customers) {
-  const tokens = new Set(normalize(text).split(" "));
-  const possible = customers.filter((customer) =>
-    normalize(customer.name).split(" ").some((part) => part.length > 2 && tokens.has(part))
-  );
-  const fullNameMatches = possible.filter((customer) => {
-    const nameParts = normalize(customer.name).split(" ").filter(Boolean);
-    return nameParts.length > 1 && nameParts.every((part) => tokens.has(part));
+  const tokens = normalize(text).split(" ").filter((token) => !CUSTOMER_STOPWORDS.has(token) && !NUMBER_WORDS[token] && !/^\d+$/.test(token));
+  const exact = customers.filter((customer) => {
+    const parts = normalize(customer.name).split(" ").filter(Boolean);
+    return parts.some((part) => tokens.includes(part));
+  });
+  const fullNameMatches = exact.filter((customer) => {
+    const parts = normalize(customer.name).split(" ").filter(Boolean);
+    return parts.length > 1 && parts.every((part) => tokens.includes(part));
   });
   if (fullNameMatches.length) return fullNameMatches;
+  if (exact.length) return exact;
 
-  const givenNameMatches = possible.filter((customer) =>
-    tokens.has(normalize(customer.name).split(" ")[0])
-  );
-  return givenNameMatches.length ? givenNameMatches : possible;
+  // Speech-to-text often changes one character in a person's name. A fuzzy
+  // match is only a suggestion; multiple matches are always sent for selection.
+  const fuzzy = customers.filter((customer) => {
+    const parts = normalize(customer.name).split(" ").filter(Boolean);
+    return parts.some((part) => tokens.some((token) =>
+      token.length >= 5 && part.length >= 5 && editDistance(part, token) <= (Math.min(part.length, token.length) >= 8 ? 2 : 1)
+    ));
+  });
+  return fuzzy;
 }
 
-export function parseCommand(rawText, customers, transactions) {
+function has(text, pattern) {
+  return pattern.test(text);
+}
+
+function isDailySummary(text) {
+  const day = has(text, /\b(aaj|aj|today|daily|din ka)\b/);
+  const report = has(text, /\b(hisaab|hisab|sale|sales|bikri|collection|jama|report|summary|total)\b/);
+  return (day && report) || has(text, /\b(aaj ki|aaj ka|today.s)\b.*\b(kitni|kitna|total|sale|bikri|collection|hisaab|hisab)\b/);
+}
+
+function isBalanceQuestion(text) {
+  return has(text, /\b(balance|outstanding|due|kitna|kitne|kitni|baaki|baki|bacha|bache|bachi|dena hai|lena hai|udhaar kitna|udhaar baki|hisaab bata|hisab bata|hisaab dikha|hisab dikha)\b/);
+}
+
+function isLedgerQuestion(text) {
+  return has(text, /\b(khata kholo|khata dikha|khata dikhao|khate ka|account kholo|account dikha|ledger|history|entries dikha|transaction history)\b/);
+}
+
+function isPaymentIntent(text) {
+  return has(text, /\b(payment|jama|vasool|mil gaya|mil gaye|mil gayi|aa gaya|aa gaye|aa gayi|aaye|aaya|bhej|chuka|chukai|paid|received|settle|transfer|payment kar|paise aa|paisa aa|de diye|de diya|de di|diye hain|diya hai|upi aa|cash aa)\b/);
+}
+
+function isCreditIntent(text) {
+  return has(text, /\b(udhaar|udhari|credit|baad mein|khate mein|khata mein|account mein|naam pe|naam par|chadha|jodo|jod do|add karo|add kar|likho|likh do|daalo|daal do|maal diya|samaan diya|saman diya)\b/);
+}
+
+function isCashSale(text) {
+  return has(text, /\b(cash|nakad)\b/) && has(text, /\b(sale|sales|bikri|becha|bechi|beche|maal becha|cash hua|cash mila|cash collection)\b/);
+}
+
+function isUpiSale(text) {
+  return has(text, /\b(upi|online)\b/) && has(text, /\b(sale|sales|bikri|collection|total|mila|aaya)\b/);
+}
+
+export function parseCommand(rawText, customers = [], transactions = []) {
   const text = normalize(rawText);
-  if (!text) return { type: "unknown" };
+  if (!text) return { type: "unknown", reason: "empty" };
 
-  if (/(undo|cancel last|reverse last|galti|hata do|wapas lo|last entry)/.test(text)) {
+  if (has(text, /\b(undo|cancel last|reverse last|galti|hata do|wapas lo|last entry|pichli entry|aakhri entry|last transaction)\b/)) {
     const alreadyReversed = new Set(transactions.filter((tx) => tx.reversalOf).map((tx) => tx.reversalOf));
-    const last = [...transactions].filter((tx) => ["credit", "payment"].includes(tx.type) && !tx.reversalOf && !alreadyReversed.has(tx.id)).sort((a,b) => new Date(b.createdAt)-new Date(a.createdAt))[0];
-    return last ? { type: "undo", transaction: last, customer: customers.find((c) => c.id === last.customerId) || null, rawText } : { type: "unknown", message: "Abhi reverse karne ke liye koi entry nahi hai." };
+    const last = [...transactions]
+      .filter((tx) => ["credit", "payment"].includes(tx.type) && !tx.reversalOf && !alreadyReversed.has(tx.id))
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0];
+    return last
+      ? { type: "undo", transaction: last, customer: customers.find((c) => c.id === last.customerId) || null, rawText }
+      : { type: "unknown", message: "Abhi reverse karne ke liye koi entry nahi hai.", rawText };
   }
 
-  if (/(aaj|today|daily).*(hisab|hisaab|sale|bikri|summary|report)|(hisab|hisaab).*(aaj|today)/.test(text)) {
-    return { type: "daily_summary", rawText };
-  }
+  if (isDailySummary(text)) return { type: "daily_summary", rawText };
 
   const customerMatches = findCustomerMatches(text, customers);
   const customer = customerMatches.length === 1 ? customerMatches[0] : null;
-  const wantsLedger = /(account|khata|ledger|history).*(dikha|dikhao|dikhaie|show|open|bata|khol)/.test(text);
-  const wantsBalance = /(balance|kitna|kitne|baaki|bacha|udhaar.*bata|hisab.*dikha)/.test(text);
+  const wantsLedger = isLedgerQuestion(text);
+  const wantsBalance = isBalanceQuestion(text);
 
   if (wantsLedger || wantsBalance) {
     if (customerMatches.length > 1) {
       return { type: "ambiguous_customer", intent: wantsLedger ? "customer_ledger" : "balance", candidates: customerMatches, rawText };
     }
     if (customer) return { type: wantsLedger ? "customer_ledger" : "balance", customer, rawText };
+    return { type: "missing_customer", intent: wantsLedger ? "customer_ledger" : "balance", rawText };
   }
 
   const amount = parseSpokenNumber(text);
-  const isPayment = /(ne .*de diye|ne .*diye|jama|payment|vasool|mil gaye|wapas kiye|chuka diye|paid|received)/.test(text);
-  const isCash = /(cash sale|nakad bikri|cash mein sale|cash becha)/.test(text);
-  const isUpi = /(upi sale|upi mein sale|upi bikri|online payment sale)/.test(text);
-  const isCredit = /(udhaar|khata|baad mein dena|credit)/.test(text);
+  // Customer payments take priority over generic UPI/cash words.
+  const paymentIntent = isPaymentIntent(text);
+  const creditIntent = isCreditIntent(text);
+  const paymentType = paymentIntent && !creditIntent ? "payment" : paymentIntent && creditIntent
+    ? (has(text, /\b(udhaar|udhari|credit|baad mein|naam pe|naam par|chadha|likho|likh do)\b/) ? "credit" : "payment")
+    : null;
 
-  if (isCash || isUpi) {
+  if (!paymentType && (isCashSale(text) || isUpiSale(text))) {
     if (!amount) return { type: "missing_amount", rawText };
-    return { type: isUpi ? "upi_sale" : "cash_sale", amount, rawText };
+    return { type: isUpiSale(text) ? "upi_sale" : "cash_sale", amount, rawText };
   }
-  if (isPayment || isCredit) {
-    const transactionType = isPayment && !isCredit ? "payment" : "credit";
+
+  const transactionType = paymentType || (creditIntent ? "credit" : null);
+  if (transactionType) {
     if (customerMatches.length > 1) {
       return { type: "ambiguous_customer", intent: "transaction", transactionType, candidates: customerMatches, amount, rawText };
     }
@@ -148,6 +244,7 @@ export function parseCommand(rawText, customers, transactions) {
     if (!amount) return { type: "missing_amount", customer, transactionType, rawText };
     return { type: transactionType, customer, amount, rawText };
   }
+
   if (customer && amount) return { type: "needs_intent", customer, amount, rawText };
   return { type: "unknown", rawText };
 }
