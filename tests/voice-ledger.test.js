@@ -96,3 +96,28 @@ test("overall outstanding excludes settled and negative balances", () => {
   ];
   assert.equal(getOverallOutstanding(customers, rows), 100);
 });
+
+test("parses combined English number words", () => {
+  const result = parseCommand("Ramesh ko two hundred fifty rupees udhaar", customers, transactions);
+  assert.equal(result.type, "credit");
+  assert.equal(result.amount, 250);
+});
+
+test("recognises Hindi spoken number words", () => {
+  const result = parseCommand("Ramesh ko do sau pachaas rupaye udhaar", customers, transactions);
+  assert.equal(result.type, "credit");
+  assert.equal(result.amount, 250);
+});
+
+test("recognises customer ledger navigation in Devanagari", () => {
+  const result = parseCommand("रमेश का खाता दिखाओ", customers, transactions);
+  assert.equal(result.type, "customer_ledger");
+  assert.equal(result.customer.id, "r");
+});
+
+test("does not allow a previously reversed entry to be reversed twice", () => {
+  const reversal = reverseTransaction(transactions[0], customers[0]);
+  const result = parseCommand("undo", customers, [...transactions, reversal]);
+  assert.equal(result.type, "undo");
+  assert.notEqual(result.transaction.id, transactions[0].id);
+});
