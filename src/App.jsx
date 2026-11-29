@@ -229,16 +229,29 @@ function App() {
       recognition.lang = language;
       recognition.continuous = false;
       recognition.interimResults = true;
-      recognition.maxAlternatives = 1;
+      recognition.maxAlternatives = 3;
       recognitionRef.current = recognition;
       setListening(true); setVoiceStatus("Listening… speak now"); setTranscript("");
       recognition.onresult = (event) => {
         const result = event.results[event.results.length - 1];
-        const words = result[0].transcript;
+        const alternatives = Array.from({ length: result.length }, (_, index) => result[index]);
+        const words = alternatives[0]?.transcript || "";
         setTranscript(words);
         if (result.isFinal) {
           setListening(false);
-          processCommand(words);
+          // If the browser's first transcript is not understood, try its other
+          // speech hypotheses. Never override an understood or ambiguous first choice.
+          let selectedWords = words;
+          const firstCommand = parseCommand(words, store.customers, store.transactions);
+          if (["unknown", "needs_intent"].includes(firstCommand.type)) {
+            const fallback = alternatives.slice(1).find((alternative) => {
+              const candidate = parseCommand(alternative.transcript, store.customers, store.transactions);
+              return !["unknown", "needs_intent"].includes(candidate.type);
+            });
+            if (fallback) selectedWords = fallback.transcript;
+          }
+          setTranscript(selectedWords);
+          processCommand(selectedWords);
         }
       };
       recognition.onnomatch = () => {
