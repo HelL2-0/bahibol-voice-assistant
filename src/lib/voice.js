@@ -6,7 +6,7 @@ const DEVANAGARI_WORDS = {
   "यादव":"yadav", "प्रिया":"priya", "गुप्ता":"gupta", "अमित":"amit", "कुमार":"kumar",
   "को":"ko", "के":"ke", "का":"ka", "की":"ki", "में":"mein", "पर":"par", "ने":"ne",
   "कितना":"kitna", "कितने":"kitne", "बाकी":"baaki", "बकाया":"baaki", "बचा":"bacha", "बताओ":"batao",
-  "बताइए":"bataiye", "दिखाओ":"dikhao", "दिखाइए":"dikhaie", "हिसाब":"hisaab", "खाता":"khata",
+  "बताइए":"bataiye", "दिखाओ":"dikhao", "दिखाइए":"dikhaie", "खोलो":"kholo", "अकाउंट":"account", "हिसाब":"hisaab", "खाता":"khata",
   "आज":"aaj", "उधार":"udhaar", "लिखो":"likho", "लिख":"likh", "लिख दो":"likh do",
   "दिया":"diya", "दिए":"diye", "दे":"de", "दे दो":"de do", "दे दिए":"de diye",
   "जमा":"jama", "भुगतान":"payment", "पेमेंट":"payment", "नकद":"nakad", "बिक्री":"bikri",
@@ -21,7 +21,6 @@ const DEVANAGARI_WORDS = {
 };
 const NUMBER_WORDS = {
   zero:0, shunya:0, ek:1, aik:1, one:1, do:2, two:2, teen:3, tin:3, three:3, char:4, chaar:4, four:4,
-  paanch:5, chhe:6,
   paanch:5, panch:5, five:5, chhe:6, che:6, six:6, saat:7, sat:7, seven:7, aath:8, aat:8, eight:8,
   nau:9, nine:9, das:10, ten:10, gyarah:11, barah:12, bara:12, pandrah:15, bees:20, bis:20,
   pachis:25, pachees:25, tees:30, chaalis:40, chalis:40, pachaas:50, pachas:50,
@@ -32,6 +31,9 @@ function normalize(text) {
   return String(text || "").toLowerCase()
     .replace(/[०-९]/g, (digit) => HINDI_DIGITS[digit])
     .replace(/[.,!?।]/g, " ")
+    .split(/\s+/)
+    .map((token) => DEVANAGARI_WORDS[token] || token)
+    .join(" ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -83,11 +85,11 @@ export function parseCommand(rawText, customers, transactions) {
   }
 
   const customer = findCustomer(text, customers);
-  if (/(balance|kitna|kitne|baaki|bacha|udhaar.*bata|hisab.*dikha|account.*dikha)/.test(text) && customer) {
-    return { type: "balance", customer, rawText };
-  }
-  if (/(account|khata|ledger|history).*(dikha|show|open|bata)/.test(text) && customer) {
+  if (/(account|khata|ledger|history).*(dikha|dikhao|dikhaie|show|open|bata|khol)/.test(text) && customer) {
     return { type: "customer_ledger", customer, rawText };
+  }
+  if (/(balance|kitna|kitne|baaki|bacha|udhaar.*bata|hisab.*dikha)/.test(text) && customer) {
+    return { type: "balance", customer, rawText };
   }
 
   const amount = parseSpokenNumber(text);
