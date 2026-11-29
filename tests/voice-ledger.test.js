@@ -121,3 +121,9 @@ test("does not allow a previously reversed entry to be reversed twice", () => {
   assert.equal(result.type, "undo");
   assert.notEqual(result.transaction.id, transactions[0].id);
 });
+
+test("parses Indian comma-grouped currency amounts without truncation", () => {
+  const result = parseCommand("Ramesh ko ₹1,25,000 rupaye udhaar", customers, transactions);
+  assert.equal(result.type, "credit");
+  assert.equal(result.amount, 125000);
+});
