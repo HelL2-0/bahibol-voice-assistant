@@ -9,7 +9,7 @@ import {
 import {
   formatDate, formatINR, formatTime, getCustomerBalance,
   getCustomerInitials, getCustomerTransactions, getDailyTotals,
-  getOverallOutstanding, getTransactionLabel, loadStore, saveStore, makeId
+  getOverallOutstanding, getTransactionLabel, loadStore, saveStore, resetStore as resetDemoStore, makeId
 } from "./lib/ledger";
 import { answerCommand, makeTransaction, parseCommand, reverseTransaction } from "./lib/voice";
 
@@ -130,6 +130,21 @@ function App() {
     if (!clean) return;
     setTranscript(clean);
     setCommandDraft("");
+
+    if (pending) {
+      if (/^(haan|han|yes|yep|confirm|save|save karo|haan save karo|theek hai|ठीक है|हाँ|हां|कर दो|कर दीजिए)$/i.test(clean)) {
+        confirmPending();
+        return;
+      }
+      if (/^(nahi|nahin|no|nope|cancel|cancel karo|नहीं|ना|मत करो)$/i.test(clean)) {
+        cancelPending();
+        return;
+      }
+      const reply = "Pehle pending entry ko haan bolkar confirm karein ya nahi bolkar cancel karein.";
+      setAssistantReply(reply); setVoiceStatus("Please confirm or cancel the pending entry"); speak(reply);
+      return;
+    }
+
     const command = parseCommand(clean, store.customers, store.transactions);
 
     if (command.type === "missing_customer") {
@@ -491,7 +506,7 @@ function App() {
           )}
         </div>
 
-        <footer className="app-footer"><span>© 2026 BahiBol</span><span><ShieldCheck size={13} /> Your business data stays on this device in this prototype</span><span>Made for Bharat <span className="footer-heart">♥</span></span></footer>
+        <footer className="app-footer"><span>© 2026 BahiBol</span><span><ShieldCheck size={13} /> Demo data is stored locally in this browser</span><span>Made for Bharat <span className="footer-heart">♥</span></span><button className="reset-demo" onClick={() => { if (window.confirm("Reset the sample demo accounts and transactions? This clears changes saved in this browser.")) { const fresh = resetDemoStore(); setStore(fresh); setSelectedCustomerId("c-ramesh"); setPage("overview"); setPending(null); setTranscript(""); setAssistantReply("Demo data reset. Namaste! Main taiyaar hoon."); setToast("Sample demo data restored"); } }}>Reset demo data</button></footer>
       </main>
 
       {showAddCustomer && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowAddCustomer(false); }}><div className="modal-card"><div className="modal-header"><div><h2>Add a customer</h2><p>Add someone to your digital bahi-khata.</p></div><button className="icon-button" onClick={() => setShowAddCustomer(false)}><X size={18} /></button></div><form onSubmit={addCustomer} className="modal-form"><label>Customer name<input autoFocus value={customerForm.name} onChange={(e) => setCustomerForm({ ...customerForm, name: e.target.value })} placeholder="e.g. Rahul Verma" required /></label><label>Mobile number <span className="optional-label">Optional</span><input value={customerForm.phone} onChange={(e) => setCustomerForm({ ...customerForm, phone: e.target.value })} placeholder="10-digit mobile number" inputMode="numeric" /></label><button className="button button-primary full-button" type="submit"><Plus size={16} /> Save customer</button></form></div></div>}
