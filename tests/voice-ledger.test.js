@@ -173,3 +173,91 @@ test("spoken daily summary excludes reversed credits", () => {
   assert.match(answer, /Aaj ki bikri ₹100/);
   assert.match(answer, /udhaar ₹0/);
 });
+
+
+test("understands a natural credit phrase using naam pe and chadha do", () => {
+  const result = parseCommand("Ramesh ke naam pe 250 chadha do", customers, transactions);
+  assert.equal(result.type, "credit");
+  assert.equal(result.customer.id, "r");
+  assert.equal(result.amount, 250);
+});
+
+test("understands dhai sau in a khata instruction", () => {
+  const result = parseCommand("Ramesh ke khate me dhai sau jod do", customers, transactions);
+  assert.equal(result.type, "credit");
+  assert.equal(result.amount, 250);
+});
+
+test("understands Devanagari command with natural chadha phrasing", () => {
+  const result = parseCommand("रमेश के खाते में २५० रुपये चढ़ा दो", customers, transactions);
+  assert.equal(result.type, "credit");
+  assert.equal(result.amount, 250);
+});
+
+test("understands payment received through jama kar diye", () => {
+  const result = parseCommand("Sita ne 500 rupaye jama kar diye", customers, transactions);
+  assert.equal(result.type, "payment");
+  assert.equal(result.customer.id, "s");
+  assert.equal(result.amount, 500);
+});
+
+test("understands payment received through paise aa gaye", () => {
+  const result = parseCommand("Sita se 500 rupaye aa gaye", customers, transactions);
+  assert.equal(result.type, "payment");
+  assert.equal(result.customer.id, "s");
+  assert.equal(result.amount, 500);
+});
+
+test("understands payment received through bhej diye", () => {
+  const result = parseCommand("Sita ne 500 rupaye bhej diye", customers, transactions);
+  assert.equal(result.type, "payment");
+  assert.equal(result.customer.id, "s");
+  assert.equal(result.amount, 500);
+});
+
+test("understands an account balance phrased as baki kitna hai", () => {
+  const result = parseCommand("Ramesh ka kitna baki hai", customers, transactions);
+  assert.equal(result.type, "balance");
+  assert.equal(result.customer.id, "r");
+});
+
+test("understands a direct request to open a customer khata", () => {
+  const result = parseCommand("Ramesh ka khata kholo", customers, transactions);
+  assert.equal(result.type, "customer_ledger");
+  assert.equal(result.customer.id, "r");
+});
+
+test("understands a daily sales question in natural Hindi", () => {
+  const result = parseCommand("Aaj ki total bikri kitni hui", customers, transactions);
+  assert.equal(result.type, "daily_summary");
+});
+
+test("understands account me add kar do as a credit entry", () => {
+  const result = parseCommand("Ramesh ke account me 500 add kar do", customers, transactions);
+  assert.equal(result.type, "credit");
+  assert.equal(result.amount, 500);
+});
+
+test("understands numeric Indian currency grouping", () => {
+  const result = parseCommand("Ramesh ko 1,25,000 rupaye udhaar likho", customers, transactions);
+  assert.equal(result.type, "credit");
+  assert.equal(result.amount, 125000);
+});
+
+test("understands spoken lakh and thousand amounts", () => {
+  const result = parseCommand("Ramesh ke naam par ek lakh bees hazaar likh do", customers, transactions);
+  assert.equal(result.type, "credit");
+  assert.equal(result.amount, 120000);
+});
+
+test("fuzzy customer recognition tolerates a small ASR spelling change", () => {
+  const result = parseCommand("Rames ko 250 rupaye udhaar likho", customers, transactions);
+  assert.equal(result.type, "credit");
+  assert.equal(result.customer.id, "r");
+  assert.equal(result.amount, 250);
+});
+
+test("still refuses unclear commands without creating a transaction", () => {
+  const result = parseCommand("Ramesh kal bazaar ja raha hai", customers, transactions);
+  assert.equal(result.type, "unknown");
+});
