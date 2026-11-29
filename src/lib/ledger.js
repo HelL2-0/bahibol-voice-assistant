@@ -53,6 +53,12 @@ export function loadStore() {
   }
 }
 
+export function resetStore() {
+  const fresh = seedStore();
+  saveStore(fresh);
+  return fresh;
+}
+
 export function saveStore(store) {
   if (typeof window !== "undefined") {
     try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (error) { console.warn("Could not persist BahiBol data", error); }
